@@ -14,8 +14,7 @@ Bài thực hành cá nhân trên Swag Labs, sử dụng Python, pytest và Appi
 - Tuần 10: chạy nền, mở lại app và thanh thông báo. Xem [tuần 10](tuan-10/README.md).
 - Tuần 11: tổ chức Page Object. Xem [tuần 11](tuan-11/README.md).
 
-Code và tài liệu được chuẩn bị với hỗ trợ AI. Ghi chú và minh chứng nằm trong
-thư mục của từng tuần.
+Ghi chú và minh chứng nằm trong thư mục của từng tuần.
 
 ## 1. Chuẩn bị
 
