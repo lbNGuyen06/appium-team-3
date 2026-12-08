@@ -18,4 +18,6 @@ $env:ANDROID_UDID = 'emulator-5554'
 }
 ```
 
-Thay `emulator-5554` bằng UDID thật từ `adb devices`. Ảnh kết quả lưu trong `tuan-11/anh/`, ảnh/XML khi lỗi trong `tuan-11/debug/`. Bộ bài chưa chạy trên emulator trong phiên này.
+Thay `emulator-5554` bằng UDID thật từ `adb devices`. Ảnh kết quả lưu trong `tuan-11/anh/`, ảnh/XML khi lỗi trong `tuan-11/debug/`.
+
+Kết quả ngày 09/12/2026 trên emulator Pixel_6 (Android 14): cả ba lượt đều `6 passed`, xem `report-1.html`, `report-2.html`, `report-3.html`.
