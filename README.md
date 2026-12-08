@@ -8,6 +8,11 @@ Bài thực hành cá nhân trên Swag Labs, sử dụng Python, pytest và Appi
 - Tuần 6: thực hiện A1–A4 theo sheet mới: sắp xếp, giỏ hàng/kéo-thả,
   cuộn/chụp ảnh, phiên Appium/menu. Xem [hướng dẫn tuần 6](tuan-06/README.md)
   và [báo cáo chuyên đề](tuan-06/bao-cao-chuyen-de.md).
+- Tuần 7: trạng thái ứng dụng và Reset App State. Xem [tuần 7](tuan-07/README.md).
+- Tuần 8: đăng xuất và xử lý exception. Xem [tuần 8](tuan-08/README.md).
+- Tuần 9: đăng nhập `problem_user`. Xem [tuần 9](tuan-09/README.md).
+- Tuần 10: chạy nền, mở lại app và thanh thông báo. Xem [tuần 10](tuan-10/README.md).
+- Tuần 11: tổ chức Page Object. Xem [tuần 11](tuan-11/README.md).
 
 Code và tài liệu được chuẩn bị với hỗ trợ AI. Ghi chú và minh chứng nằm trong
 thư mục của từng tuần.
