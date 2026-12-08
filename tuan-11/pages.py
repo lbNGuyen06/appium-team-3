@@ -21,6 +21,22 @@ class BasePage:
     def click(self, locator):
         self.wait.until(EC.element_to_be_clickable(locator)).click()
 
+    def cart_count(self):
+        """Số trên badge giỏ hàng; không có badge nghĩa là 0."""
+        cart = self.driver.find_element(*L.CART)
+        digits = [
+            element.text for element in cart.find_elements(
+                AppiumBy.CLASS_NAME, "android.widget.TextView"
+            ) if element.text.isdigit()
+        ]
+        return int(digits[0]) if digits else 0
+
+    def wait_cart_count(self, expected, timeout=10):
+        WebDriverWait(self.driver, timeout).until(
+            lambda _: self.cart_count() == expected,
+            f"Badge giỏ hàng không về {expected}",
+        )
+
 
 class LoginPage(BasePage):
     def login(self, username="standard_user", password="secret_sauce"):
@@ -47,11 +63,15 @@ class ProductsPage(BasePage):
         return self.driver.find_elements(*L.ITEM)
 
     def add_to_cart(self, name):
+        before = self.cart_count()
         self.product(name).find_element(*L.ADD).click()
+        self.wait_cart_count(before + 1)
         return self
 
     def open_cart(self):
         self.click(L.CART)
+        # Chờ màn giỏ hàng hiện ra trước khi đọc, tránh đọc nhầm danh sách rỗng.
+        self.visible(L.CART_CONTENT)
         return CartPage(self.driver)
 
     def open_menu(self):
@@ -63,17 +83,28 @@ class CartPage(BasePage):
     def item_names(self):
         result = []
         for item in self.driver.find_elements(*L.ITEM):
-            titles = item.find_elements(*L.ITEM_TITLE)
-            if titles:
-                result.append(titles[0].text)
+            names = item.find_elements(*L.CART_ITEM_NAME)
+            if names:
+                result.append(names[0].text)
         return result
 
-    def remove(self, name):
-        def find_item_names(_):
-            names = self.item_names()
-            return names if name in names else False
+    def wait_item_names(self, expected):
+        """Chờ danh sách trong giỏ đúng bằng expected (không tính thứ tự)."""
+        self.wait.until(
+            lambda _: set(self.item_names()) == set(expected),
+            f"Giỏ hàng không có đúng {sorted(expected)}",
+        )
+        return self.item_names()
 
-        current_names = self.wait.until(find_item_names)
+    def wait_empty(self):
+        # Giỏ trống mới hiện nút CONTINUE SHOPPING ngay trên màn hình (giống tuần 6).
+        self.visible(L.CONTINUE_SHOPPING)
+        assert self.driver.find_elements(*L.ITEM) == []
+        return self
+
+    def remove(self, name):
+        current_names = self.item_names()
+        assert name in current_names, f"{name} không có trong giỏ: {current_names}"
         remaining_names = [item_name for item_name in current_names if item_name != name]
         row_locator = (
             AppiumBy.XPATH,
@@ -82,21 +113,9 @@ class CartPage(BasePage):
         # Cùng thao tác đã dùng trong tuần 6: lấy đúng hàng rồi click nút REMOVE.
         row = self.driver.find_element(*row_locator)
         row.find_element(*L.REMOVE).click()
-
-        def cart_count(driver):
-            cart = driver.find_element(*L.CART)
-            digits = [
-                element.text for element in cart.find_elements(
-                    AppiumBy.CLASS_NAME, "android.widget.TextView"
-                ) if element.text.isdigit()
-            ]
-            return int(digits[0]) if digits else 0
-
-        WebDriverWait(self.driver, 10).until(
-            lambda driver: cart_count(driver) == len(remaining_names)
-        )
-        # Chờ RecyclerView cập nhật xong; ngay sau click danh sách có thể tạm thời rỗng.
-        self.wait.until(lambda _: set(self.item_names()) == set(remaining_names))
+        self.wait_cart_count(len(remaining_names))
+        # Chờ danh sách cập nhật xong; ngay sau click danh sách có thể tạm thời rỗng.
+        self.wait_item_names(remaining_names)
         return self
 
     def continue_shopping(self):
@@ -132,36 +151,36 @@ class AppSession:
         return ProductsPage(self.driver)
 
     def open_and_close_notifications(self):
+        """Mở rồi đóng thanh thông báo; app phải quay lại đúng màn Products, vẫn đăng nhập."""
         activity = self.driver.current_activity
         self.driver.open_notifications()
+        # Chờ thanh thông báo che app rồi mới bấm BACK. Nếu BACK tới sớm, nó rơi vào app
+        # và đưa người dùng về màn đăng nhập (lỗi của bản trước: ảnh "...-return-login").
+        WebDriverWait(self.driver, 8).until(
+            lambda d: not d.find_elements(*L.PRODUCTS),
+            "Thanh thông báo không mở",
+        )
         self.driver.press_keycode(AndroidKey.BACK)
 
-        def app_screen(driver):
-            if driver.find_elements(*L.PRODUCTS):
-                return "products"
-            if driver.find_elements(*L.USERNAME):
-                return "login"
-            return False
+        def back_on_products(driver):
+            return bool(driver.find_elements(*L.PRODUCTS))
 
         try:
-            screen = WebDriverWait(self.driver, 8).until(app_screen)
+            WebDriverWait(self.driver, 8).until(back_on_products)
         except TimeoutException:
+            # Một số bản Android không đóng shade bằng BACK: vuốt lên để đóng.
             size = self.driver.get_window_size()
             width, height = size["width"], size["height"]
-            for attempt in range(2):
-                self.driver.execute_script("mobile: swipeGesture", {
-                    "left": int(width * 0.40), "top": int(height * 0.10),
-                    "width": int(width * 0.20), "height": int(height * 0.80),
-                    "direction": "up", "percent": 0.70,
-                })
-                try:
-                    screen = WebDriverWait(self.driver, 8).until(app_screen)
-                    break
-                except TimeoutException:
-                    if attempt == 1:
-                        raise AssertionError(
-                            "Đã gửi BACK và vuốt đóng notification shade nhưng app không quay lại"
-                        )
+            self.driver.execute_script("mobile: swipeGesture", {
+                "left": int(width * 0.40), "top": int(height * 0.10),
+                "width": int(width * 0.20), "height": int(height * 0.80),
+                "direction": "up", "percent": 0.70,
+            })
+            WebDriverWait(self.driver, 8).until(
+                back_on_products,
+                "Đóng thanh thông báo xong nhưng app không quay lại màn Products",
+            )
+        assert not self.driver.find_elements(*L.USERNAME), "App bị đưa về màn đăng nhập"
         assert self.driver.query_app_state(APP_PACKAGE) == 4
         assert self.driver.current_activity == activity
-        return screen
+        return ProductsPage(self.driver)

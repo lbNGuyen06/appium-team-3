@@ -9,10 +9,12 @@ BIKE_LIGHT = "Sauce Labs Bike Light"
 
 def test_a2_cart_add_remove(pages, evidence):
     products = pages.login().add_to_cart(BACKPACK).add_to_cart(BIKE_LIGHT)
+    assert products.cart_count() == 2
     cart = products.open_cart()
-    assert set(cart.item_names()) == {BACKPACK, BIKE_LIGHT}
+    assert set(cart.wait_item_names([BACKPACK, BIKE_LIGHT])) == {BACKPACK, BIKE_LIGHT}
     cart.remove(BACKPACK)
     assert cart.item_names() == [BIKE_LIGHT]
+    assert cart.cart_count() == 1
     evidence()
 
 
@@ -20,7 +22,9 @@ def test_a2_reset_app_state_clears_cart(pages, evidence):
     products = pages.login().add_to_cart(BACKPACK).add_to_cart(BIKE_LIGHT)
     menu = products.open_menu()
     products = menu.reset_app_state()
+    products.wait_cart_count(0)
     cart = products.open_cart()
+    cart.wait_empty()
     assert cart.item_names() == []
     evidence("empty-cart")
 
@@ -50,6 +54,6 @@ def test_a2_background_and_reactivate(pages, evidence):
 
 def test_a2_notification_shade_and_back(pages, evidence):
     pages.login()
-    screen = AppSession(pages.driver).open_and_close_notifications()
-    assert screen in {"products", "login"}
-    evidence(f"notification-return-{screen}")
+    products = AppSession(pages.driver).open_and_close_notifications()
+    assert products.visible(L.PRODUCTS).is_displayed()
+    evidence("notification-return-products")
